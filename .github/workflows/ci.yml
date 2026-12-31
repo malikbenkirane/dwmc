@@ -47,18 +47,19 @@ jobs:
         if: github.event_name == 'push'
         run: |
           if [ "${{ github.ref_name }}" = "main" ]; then
-            SUFFIXES="latest
-main-${SHA_SHORT}"
+            T1="latest"
+            T2="main-${SHA_SHORT}"
           else
-            SUFFIXES="pre
-sha-${SHA_SHORT}"
+            T1="pre"
+            T2="sha-${SHA_SHORT}"
           fi
-          while read -r suffix; do
-            echo "TOOLS_TAGS=${IMAGE}:tools-${suffix}" >> "$GITHUB_ENV"
-            echo "BOOKWORM_TAGS=${IMAGE}:bookworm-${suffix}" >> "$GITHUB_ENV"
-            echo "CORE_TAGS=${IMAGE}:core-${suffix}" >> "$GITHUB_ENV"
-            echo "GOLANG_TAGS=${IMAGE}:golang-${suffix}" >> "$GITHUB_ENV"
-          done <<< "$SUFFIXES"
+          for img in tools bookworm core golang; do
+            up="$(echo "$img" | tr '[:lower:]' '[:upper:]')"
+            echo "${up}_TAGS<<TAGS" >> "$GITHUB_ENV"
+            echo "${IMAGE}:${img}-${T1}" >> "$GITHUB_ENV"
+            echo "${IMAGE}:${img}-${T2}" >> "$GITHUB_ENV"
+            echo "TAGS" >> "$GITHUB_ENV"
+          done
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
