@@ -1,0 +1,115 @@
+name: ci
+
+on:
+  push:
+    branches: [pre, main]
+  pull_request:
+    paths:
+      - Dockerfile
+      - tools/Dockerfile
+      - core/Dockerfile
+      - golang/Dockerfile
+      - dwm.diff
+      - core/st.diff
+      - build.sh
+      - entrypoint.sh
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute SHA_SHORT
+        run: echo "SHA_SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Derive upstream ref tag
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "REF_TAG_SUFFIX=pre" >> "$GITHUB_ENV"
+          elif [ "${{ github.ref_name }}" = "main" ]; then
+            echo "REF_TAG_SUFFIX=main-${SHA_SHORT}" >> "$GITHUB_ENV"
+          else
+            echo "REF_TAG_SUFFIX=sha-${SHA_SHORT}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Derive push tags
+        if: github.event_name == 'push'
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            SUFFIXES="latest
+main-${SHA_SHORT}"
+          else
+            SUFFIXES="pre
+sha-${SHA_SHORT}"
+          fi
+          while read -r suffix; do
+            echo "TOOLS_TAGS=${IMAGE}:tools-${suffix}" >> "$GITHUB_ENV"
+            echo "BOOKWORM_TAGS=${IMAGE}:bookworm-${suffix}" >> "$GITHUB_ENV"
+            echo "CORE_TAGS=${IMAGE}:core-${suffix}" >> "$GITHUB_ENV"
+            echo "GOLANG_TAGS=${IMAGE}:golang-${suffix}" >> "$GITHUB_ENV"
+          done <<< "$SUFFIXES"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker-container
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build tools
+        uses: docker/build-push-action@v6
+        with:
+          context: ./tools
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ env.TOOLS_TAGS }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-tools
+          cache-to: ${{ github.event_name == 'push' && format('type=registry,ref={0}:buildcache-tools,mode=max', env.IMAGE) || '' }}
+
+      - name: Build bookworm
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ env.BOOKWORM_TAGS }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-bookworm
+          cache-to: ${{ github.event_name == 'push' && format('type=registry,ref={0}:buildcache-bookworm,mode=max', env.IMAGE) || '' }}
+
+      - name: Build core
+        uses: docker/build-push-action@v6
+        with:
+          context: ./core
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ env.CORE_TAGS }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-core
+          cache-to: ${{ github.event_name == 'push' && format('type=registry,ref={0}:buildcache-core,mode=max', env.IMAGE) || '' }}
+          build-contexts: |
+            dwmc:tools=docker-image://${{ env.IMAGE }}:tools-${{ env.REF_TAG_SUFFIX }}
+            dwmc:bookworm=docker-image://${{ env.IMAGE }}:bookworm-${{ env.REF_TAG_SUFFIX }}
+
+      - name: Build golang
+        uses: docker/build-push-action@v6
+        with:
+          context: ./golang
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ env.GOLANG_TAGS }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-golang
+          cache-to: ${{ github.event_name == 'push' && format('type=registry,ref={0}:buildcache-golang,mode=max', env.IMAGE) || '' }}
+          build-contexts: |
+            dwmc:core=docker-image://${{ env.IMAGE }}:core-${{ env.REF_TAG_SUFFIX }}
