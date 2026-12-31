@@ -66,6 +66,15 @@ container build --build-arg CRUSH_VERSION=0.92.0 -t dwmc:tools ./tools
 ./build.sh
 ```
 
+## Contributing
+
+Development happens on the `pre` branch; `main` is the release line.
+
+- **Fix work and feature work land on `pre`.** Every push to `pre` triggers CI to build and publish all four images with immutable `tools-sha-<short>`-style tags plus rolling `tools-pre`-style tags, so you can pull the result of any specific commit from GHCR immediately.
+- **Promote to `main` to release.** Each push to `main` publishes `:latest` plus `:main-<short>` rolling tags; these builds always run fresh in CI and are what the Quick start consumes.
+- **PRs get a build gate.** Pull requests touching the Dockerfiles, `dwm.diff`, `core/st.diff`, `entrypoint.sh`, or `build.sh` run a cache-only build of all four images (nothing is published), so breakage is caught before merge.
+- **Track details and acceptance criteria in `docs/issues/<n>.md`.** Issues are maintained as versioned markdown in this repo; issue 9 documents the pipeline design.
+
 ## Running
 
 ```sh
