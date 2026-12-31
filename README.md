@@ -2,6 +2,19 @@
 
 dwmc is a lightweight dwm desktop on Debian Bookworm with TigerVNC, browsers, and a pinned development toolchain. It targets Apple Silicon and the native container framework there, giving you a full remote coding environment reachable from any VNC client.
 
+## Quick start
+
+CI-published images are available from GHCR at `ghcr.io/malikbenkirane/dwmc`; use the per-image `latest` tags (`core`, `golang`) for a ready-made desktop:
+
+```sh
+container image pull ghcr.io/malikbenkirane/dwmc:golang-latest
+container run --rm -d --name dwmc --memory 8G --cpus 8 --shm-size 2g \
+  ghcr.io/malikbenkirane/dwmc:golang-latest
+container ls  # read the container IP from here; connect any VNC client to it on port 5900
+```
+
+Images are arm64 Linux (Debian Bookworm); local builds with the Apple container framework produce equivalent images. `dwmc:tools` and `dwmc:bookworm` are internal build stages, you normally only pull `core` or `golang`.
+
 ## Architecture
 
 Four images built in sequence:
