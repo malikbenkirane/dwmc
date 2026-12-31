@@ -25,6 +25,14 @@ This builds all four images in order. The `CONTAINER_RUNTIME` environment variab
 CONTAINER_RUNTIME=docker ./build.sh
 ```
 
+### Continuous integration
+
+GitHub Actions builds and publishes the images on push: merges to `pre` publish `:sha-<short>` and rolling `:pre` tags, merges to `main` publish `:latest` and `:main-<short>` tags. Images are hosted as a single GitHub Packages repository (`ghcr.io/malikbenkirane/dwmc`) with per-image tags (`tools-*`, `bookworm-*`, `core-*`, `golang-*`). Pull requests touching the Dockerfiles, patch files, or `build.sh` get a cache-only build check that publishes nothing.
+
+CI runs on GitHub-hosted `ubuntu-24.04-arm` runners with Docker. Apple's container framework is not available in hosted CI; it remains a local-only path for building and running the images. If you prefer building with `container` on your Mac, run `./build.sh` locally; the resulting images are equivalent to the CI builds since both use the same Dockerfiles on arm64.
+
+To make published images public (they are private by package default until you change it), set visibility in the package settings on GitHub after the first successful push.
+
 ### Customizing tool versions
 
 The tools image downloads pre-built binaries at pinned versions. Override them with `--build-arg` when building the tools image directly:
