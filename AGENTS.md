@@ -42,6 +42,8 @@ There is no test suite, linter, or CI config. Verification is `./build.sh` succe
 
 ## Conventions
 
+- **Do not use `gh` CLI in this repo.** Issues and their updates live in versioned markdown under `docs/issues/` (e.g. `docs/issues/9.md`); edit those files instead of calling `gh issue edit`/comment.
+
 - Config in Dockerfiles is done with `printf`/`tee` heredocs writing tiny shell or conf files, never multi-file directories; keep that style.
 - `DEBIAN_FRONTEND=noninteractive` and `--no-install-recommends` on every apt install, with `rm -rf /var/lib/apt/lists/*` in the same `RUN`.
 - The repo is colocated in jj (Jujutsu); `jj` describe/commit as well as git work — check `jj log` rather than assuming a clean git state.
