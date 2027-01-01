@@ -24,3 +24,76 @@ resource "google_compute_disk" "home" {
     prevent_destroy = true
   }
 }
+
+locals {
+  container_yaml = <<-YAML
+    spec:
+      containers:
+        - name: dwmc
+          image: 'ghcr.io/malikbenkirane/dwmc:${var.image_tag}'
+          volumeMounts:
+            - name: home
+              mountPath: /home/agent
+      volumes:
+        - name: home
+          hostPath:
+            path: /mnt/disks/${var.name}-home/agent
+  YAML
+
+  home_dev = "/dev/disk/by-id/google-${var.name}-home"
+}
+
+resource "google_compute_instance" "dwmc" {
+  name         = var.name
+  machine_type = var.machine_type
+  zone         = var.zone
+
+  metadata_startup_script = <<-EOT
+    #!/bin/bash
+    set -euo pipefail
+    mkdir -p "/mnt/disks/${var.name}-home"
+    if ! mountpoint -q "/mnt/disks/${var.name}-home"; then
+      if ! fsck -n "${local.home_dev}"; then
+        mkfs.ext4 -F "${local.home_dev}"
+      fi
+      mount "${local.home_dev}" "/mnt/disks/${var.name}-home"
+    fi
+    mkdir -p "/mnt/disks/${var.name}-home/agent"
+  EOT
+
+  metadata = {
+    "gce-container-declaration" = local.container_yaml
+    "enable-oslogin"            = "FALSE"
+  }
+
+  boot_disk {
+    initialize_params {
+      # COS stable image family from the public cos-cloud project
+      image = "projects/cos-cloud/global/images/family/cos-stable"
+    }
+  }
+
+  attached_disk {
+    source = google_compute_disk.home.self_link
+    mode   = "READ_WRITE"
+  }
+
+  network_interface {
+    # no access_config block: no external IP, everything goes through IAP
+    network = "default"
+  }
+
+  # default compute service account is sufficient for a public image
+  service_account {
+    scopes = ["cloud-platform"]
+  }
+
+  labels = {
+    app = "dwmc"
+    env = "dev"
+  }
+
+  scheduling {
+    provisioning_model = "STANDARD"
+  }
+}
