@@ -1,4 +1,23 @@
 # Copy to terraform.tfvars (gitignored) and fill in.
+
+# GCP project id where the dwmc VM, disk, and firewall rules are created.
 project = "my-gcp-project"
-region  = "europe-west6"
-zone    = "europe-west6-b"
+
+# Region/zone holding the VM and the data disk.
+region = "europe-west6"
+zone   = "europe-west6-b"
+
+# Base name for the instance and its data disk.
+name = "dwmc"
+
+# Machine type. CI publishes arm64-only images, so on an arm rollout use
+# t2a-standard-4 (e.g. region europe-west4, zone europe-west4-b); n2-standard-4
+# works once multi-arch images exist. c2-standard-* and n2d-* follow different arch rules.
+machine_type = "n2-standard-4"
+
+# Tag of the ghcr.io/malikbenkirane/dwmc image the VM boots.
+# core-latest is published from main; core-pre while only the pre branch has run CI.
+image_tag = "core-latest"
+
+# Size in GB of the persistent disk mounted at /home/agent.
+home_disk_size_gb = 50
