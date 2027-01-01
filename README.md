@@ -169,3 +169,25 @@ container system start
 ```
 
 Note: `/etc/resolv.conf` is read-only inside build layers, so DNS cannot be overridden from within a `RUN` step.
+
+## Terraform: run the desktop on a GCP VM
+
+The desktop can run on a single GCP instance instead of (or next to) a local
+`container run`. The Terraform module in `terraform/` provisions one VM that
+boots the COS image and pulls the `core` image from GHCR, plus a persistent
+data disk mounted at `/home` that survives `terraform destroy`.
+
+```sh
+cd terraform
+cp terraform.tfvars.example terraform.tfvars   # then edit: project/region/zone
+terraform init && terraform apply
+
+# connect a VNC client through IAP (no public IP on the VM):
+gcloud compute ssh dwmc --tunnel-through-iap -- -L 5900:localhost:5900
+# then point your VNC client at localhost:5900
+```
+
+The data disk has `prevent_destroy` set: `terraform destroy` fails until the
+guard is lifted in `terraform/main.tf` (`lifecycle { prevent_destroy = true }`
+on `google_compute_disk.home`); lifting it and running `terraform destroy`
+again is the deliberate tear-down step.
