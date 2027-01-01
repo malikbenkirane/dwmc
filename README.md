@@ -2,6 +2,19 @@
 
 dwmc is a lightweight dwm desktop on Debian Bookworm with TigerVNC, browsers, and a pinned development toolchain. It targets Apple Silicon and the native container framework there, giving you a full remote coding environment reachable from any VNC client.
 
+## Quick start
+
+CI-published images are available from GHCR at `ghcr.io/malikbenkirane/dwmc`; use the per-image `latest` tags (`core`, `golang`) for a ready-made desktop:
+
+```sh
+container image pull ghcr.io/malikbenkirane/dwmc:golang-latest
+container run --rm -d --name dwmc --memory 8G --cpus 8 --shm-size 2g \
+  ghcr.io/malikbenkirane/dwmc:golang-latest
+container ls  # read the container IP from here; connect any VNC client to it on port 5900
+```
+
+Images are arm64 Linux (Debian Bookworm); local builds with the Apple container framework produce equivalent images. `dwmc:tools` and `dwmc:bookworm` are internal build stages, you normally only pull `core` or `golang`.
+
 ## Architecture
 
 Four images built in sequence:
@@ -25,6 +38,14 @@ This builds all four images in order. The `CONTAINER_RUNTIME` environment variab
 CONTAINER_RUNTIME=docker ./build.sh
 ```
 
+### Continuous integration
+
+GitHub Actions builds and publishes the images on push: merges to `pre` publish `:sha-<short>` and rolling `:pre` tags, merges to `main` publish `:latest` and `:main-<short>` tags. Images are hosted as a single GitHub Packages repository (`ghcr.io/malikbenkirane/dwmc`) with per-image tags (`tools-*`, `bookworm-*`, `core-*`, `golang-*`). Pull requests touching the Dockerfiles, patch files, or `build.sh` get a cache-only build check that publishes nothing.
+
+CI runs on GitHub-hosted `ubuntu-24.04-arm` runners with Docker. Apple's container framework is not available in hosted CI; it remains a local-only path for building and running the images. If you prefer building with `container` on your Mac, run `./build.sh` locally; the resulting images are equivalent to the CI builds since both use the same Dockerfiles on arm64.
+
+To make published images public (they are private by package default until you change it), set visibility in the package settings on GitHub after the first successful push.
+
 ### Customizing tool versions
 
 The tools image downloads pre-built binaries at pinned versions. Override them with `--build-arg` when building the tools image directly:
@@ -44,6 +65,15 @@ The tools image downloads pre-built binaries at pinned versions. Override them w
 container build --build-arg CRUSH_VERSION=0.92.0 -t dwmc:tools ./tools
 ./build.sh
 ```
+
+## Contributing
+
+Development happens on the `pre` branch; `main` is the release line.
+
+- **Fix work and feature work land on `pre`.** Every push to `pre` triggers CI to build and publish all four images with immutable `tools-sha-<short>`-style tags plus rolling `tools-pre`-style tags, so you can pull the result of any specific commit from GHCR immediately.
+- **Promote to `main` to release.** Each push to `main` publishes `:latest` plus `:main-<short>` rolling tags; these builds always run fresh in CI and are what the Quick start consumes.
+- **PRs get a build gate.** Pull requests touching the Dockerfiles, `dwm.diff`, `core/st.diff`, `entrypoint.sh`, or `build.sh` run a cache-only build of all four images (nothing is published), so breakage is caught before merge.
+- **Track details and acceptance criteria in `docs/issues/<n>.md`.** Issues are maintained as versioned markdown in this repo; issue 9 documents the pipeline design.
 
 ## Running
 
@@ -139,3 +169,25 @@ container system start
 ```
 
 Note: `/etc/resolv.conf` is read-only inside build layers, so DNS cannot be overridden from within a `RUN` step.
+
+## Terraform: run the desktop on a GCP VM
+
+The desktop can run on a single GCP instance instead of (or next to) a local
+`container run`. The Terraform module in `terraform/` provisions one VM that
+boots the COS image and pulls the `core` image from GHCR, plus a persistent
+data disk mounted at `/home` that survives `terraform destroy`.
+
+```sh
+cd terraform
+cp terraform.tfvars.example terraform.tfvars   # then edit: project/region/zone
+terraform init && terraform apply
+
+# connect a VNC client through IAP (no public IP on the VM):
+gcloud compute ssh dwmc --tunnel-through-iap -- -L 5900:localhost:5900
+# then point your VNC client at localhost:5900
+```
+
+The data disk has `prevent_destroy` set: `terraform destroy` fails until the
+guard is lifted in `terraform/main.tf` (`lifecycle { prevent_destroy = true }`
+on `google_compute_disk.home`); lifting it and running `terraform destroy`
+again is the deliberate tear-down step.
