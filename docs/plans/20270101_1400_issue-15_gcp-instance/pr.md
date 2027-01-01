@@ -6,7 +6,7 @@
   - `google_compute_disk.home` (pd-balanced, `prevent_destroy`) formatted ext4 on first boot and mounted at `/mnt/disks/dwmc-home`, bind-mounted into the container as `/home/agent`.
   - `google_compute_instance.dwmc` booting COS; the startup script pulls and runs `ghcr.io/malikbenkirane/dwmc:$image_tag` via Docker (the GCE container startup agent is discontinued server-side, see deviations.md).
   - Cloud NAT for outbound egress (GHCR pull, Keepalive) with no external IP; inbound access only through IAP (`35.235.240.0/20`) on tcp 22 and 5900.
-  - Outputs `instance_name` / `instance_zone` / `home_disk_name` for the gcloud tunnel commands; `terraform.tfvars.example` documents `project`/`region`/`zone`.
+  - Outputs `instance_name` / `instance_zone` / `home_disk_name` for the gcloud tunnel commands; `terraform.tfvars.example` documents every input (`project`, `region`, `zone`, `name`, `machine_type`, `image_tag`, `home_disk_size_gb`) with inline guidance, including the arm64 machine-type note.
   - Toolchain pinned via `.terraform-version` (1.17.3); tfvars and state gitignored.
 - **README.md** — new Terraform section: init/apply, VNC over IAP tunnel, and the deliberate tear-down procedure behind the `prevent_destroy` guard.
 - **docs/issues/15.md** — test plan marked with what actually ran, plus a deviations summary.
