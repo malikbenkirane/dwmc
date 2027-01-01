@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+project = "my-gcp-project"
+region  = "europe-west6"
+zone    = "europe-west6-b"
