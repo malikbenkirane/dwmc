@@ -96,4 +96,32 @@ resource "google_compute_instance" "dwmc" {
   scheduling {
     provisioning_model = "STANDARD"
   }
+
+  tags = ["dwmc"]
+}
+
+resource "google_compute_firewall" "iap_ssh" {
+  name    = "${var.name}-iap-ssh"
+  network = "default"
+
+  allow {
+    protocol = "tcp"
+    ports    = ["22"]
+  }
+
+  target_tags   = ["dwmc"]
+  source_ranges = ["35.235.240.0/20"]
+}
+
+resource "google_compute_firewall" "iap_vnc" {
+  name    = "${var.name}-iap-vnc"
+  network = "default"
+
+  allow {
+    protocol = "tcp"
+    ports    = ["5900"]
+  }
+
+  target_tags   = ["dwmc"]
+  source_ranges = ["35.235.240.0/20"]
 }
